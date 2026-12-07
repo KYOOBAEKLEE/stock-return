@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>주식 수익률 계산기 · 수수료·증권거래세 반영 순수익, 목표가·손절가 (2026 세율)</title>
+<meta name="description" content="매수가·매도가·수량을 넣으면 수수료와 증권거래세(2026년 코스피·코스닥 0.20%)를 뺀 실제 순수익과 수익률을 계산합니다. 본전 매도가, 목표 수익률·손절 매도가, 보유 기간 연 환산 수익률, 해외주식 양도소득세(250만원 공제·22%)까지 한 번에.">
+<link rel="canonical" href="https://kyoobaeklee.github.io/stock-return/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="주식 수익률 계산기 — 수수료·세금 빼고 진짜 얼마 벌었나">
+<meta property="og:description" content="10% 올라도 손에 남는 건 9.75%. 본전·목표·손절 매도가까지 바로 계산.">
+<meta property="og:url" content="https://kyoobaeklee.github.io/stock-return/">
+<meta property="og:locale" content="ko_KR">
+<style>
+  :root { --c:#1f6feb; --bg:#f6f8fa; --warn:#cf222e; --ok:#1a7f37; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif; background:var(--bg); color:#1f2328; line-height:1.6; }
+  main { max-width:640px; margin:0 auto; padding:16px; }
+  h1 { font-size:1.4rem; margin:8px 0 4px; }
+  h2 { font-size:1.15rem; margin-top:32px; }
+  h3 { font-size:1rem; margin:16px 0 4px; }
+  .card { background:#fff; border:1px solid #d0d7de; border-radius:12px; padding:16px; margin:16px 0; }
+  label { display:block; font-weight:600; margin:12px 0 4px; }
+  input, select { width:100%; font-size:1.1rem; padding:9px; border:1px solid #d0d7de; border-radius:8px; background:#fff; }
+  .row { display:flex; gap:8px; } .row > div { flex:1; min-width:0; }
+  table { width:100%; border-collapse:collapse; margin-top:12px; }
+  td, th { padding:8px 4px; border-bottom:1px solid #eaeef2; text-align:left; }
+  td:last-child, th:last-child { text-align:right; font-weight:600; }
+  tr.big td { font-size:1.2rem; color:var(--c); }
+  .sub { color:#59636e; font-size:.9rem; }
+  .scroll { max-height:340px; overflow:auto; }
+  .src { background:#fff8e1; border:1px solid #f0d58c; border-radius:12px; padding:12px 16px; font-size:.9rem; }
+  footer { color:#59636e; font-size:.85rem; margin:32px 0; }
+</style>
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9707890119479925" crossorigin="anonymous"></script>
+</head>
+<body>
+<main>
+<h1>주식 수익률 계산기</h1>
+<p class="sub">매수가·매도가·수량만 넣으면 수수료와 증권거래세를 뺀 <b>실제 손에 남는 돈</b>과 수익률을 계산합니다. 수수료·세금까지 낸 뒤 본전이 되는 가격, 목표 수익률·손절 매도가도 함께 보여 줍니다.</p>
+
+<section class="card" aria-label="주식 수익률 계산">
+  <div class="row">
+    <div><label for="mkt">시장 (매도 세금)</label>
+    <select id="mkt">
+      <option value="kospi">코스피 — 0.20%</option>
+      <option value="kosdaq">코스닥 — 0.20%</option>
+      <option value="konex">코넥스 — 0.10%</option>
+      <option value="overseas">해외주식 — 0%</option>
+    </select></div>
+    <div><label for="fee">수수료율 (%, 매수·매도 각각)</label><input id="fee" type="number" min="0" max="2" step="0.001" value="0.015" inputmode="decimal"></div>
+  </div>
+  <div class="row">
+    <div><label for="buy">매수가 (원)</label><input id="buy" type="number" min="0" step="100" value="70000" inputmode="decimal"></div>
+    <div><label for="sell">매도가·현재가 (원)</label><input id="sell" type="number" min="0" step="100" value="77000" inputmode="decimal"></div>
+  </div>
+  <div class="row">
+    <div><label for="qty">수량 (주)</label><input id="qty" type="number" min="0" step="1" value="10" inputmode="decimal"></div>
+    <div><label for="days">보유 기간 (일, 선택)</label><input id="days" type="number" min="0" step="1" value="90" inputmode="numeric"></div>
+  </div>
+  <div class="row">
+    <div><label for="goal">목표 순수익률 (%)</label><input id="goal" type="number" step="1" value="10" inputmode="decimal"></div>
+    <div><label for="stop">손절 기준 (%)</label><input id="stop" type="number" min="0" max="99" step="1" value="5" inputmode="decimal"></div>
+  </div>
+  <p class="sub" style="margin:6px 0 0">해외주식은 환전한 원화 가격을 넣고, 증권사 해외 수수료(예: 0.25%)를 수수료 칸에 넣으세요. 평단가가 여러 번에 걸쳐 바뀌었다면 <a href="/stock-avg/">물타기·평단가 계산기</a>로 평단을 먼저 구하세요.</p>
+  <table id="out"></table>
+</section>
+
+<section class="card" aria-label="해외주식 양도소득세 계산">
+  <b>해외주식 양도소득세 (1년치 합산)</b>
+  <label for="og">올해 해외주식 순이익 합계 (원, 이익−손실)</label>
+  <input id="og" type="number" step="100000" value="10000000" inputmode="decimal">
+  <table id="oout"></table>
+</section>
+
+<article>
+<h2>주식 수익률 계산 방법</h2>
+<p>흔히 말하는 수익률은 <b>(매도가 − 매수가) ÷ 매수가</b>입니다. 70,000원에 사서 77,000원이 되면 10%입니다. 하지만 실제 계좌에 남는 돈은 이보다 적습니다. 살 때와 팔 때 증권사 수수료를 내고, 팔 때는 증권거래세를 내기 때문입니다. 이 계산기는 다음 순서로 계산합니다.</p>
+<ul>
+<li>매수 비용 = 매수가 × 수량 × (1 + 수수료율)</li>
+<li>매도 후 받는 돈 = 매도가 × 수량 × (1 − 수수료율 − 매도 세율)</li>
+<li><b>순손익 = 받는 돈 − 매수 비용</b>, <b>순수익률 = 순손익 ÷ 매수 비용</b></li>
+</ul>
+<p>위 기본값(코스피, 수수료 0.015%, 70,000원 → 77,000원, 10주)이면 매수 비용은 700,105원, 매도 수수료 115원, 증권거래세 1,540원을 빼고 순손익은 <b>68,240원, 순수익률 9.75%</b>입니다. 주가는 10% 올랐지만 손에 남는 수익률은 0.25%p 낮습니다.</p>
+
+<h3>1,000만원어치(1만원 × 1,000주) 샀을 때 순손익</h3>
+<table>
+<tr><th>주가 변동</th><th>국내 (0.015%+0.20%)</th><th>해외 (0.25% 예시)</th></tr>
+<tr><td>+1%</td><td>76,785원 (0.77%)</td><td>49,750원 (0.50%)</td></tr>
+<tr><td>+5%</td><td>475,925원 (4.76%)</td><td>448,750원 (4.48%)</td></tr>
+<tr><td>+10%</td><td>974,850원 (9.75%)</td><td>947,500원 (9.45%)</td></tr>
+<tr><td>−5%</td><td>−521,925원 (−5.22%)</td><td>−548,750원 (−5.47%)</td></tr>
+<tr><td>−10%</td><td>−1,020,850원 (−10.21%)</td><td>−1,047,500원 (−10.45%)</td></tr>
+</table>
+<p class="sub">해외 열은 환율 변동과 양도소득세를 빼기 전 금액입니다. 원 단위 반올림.</p>
+
+<h2>본전 매도가와 목표가·손절가</h2>
+<p>수수료와 세금 때문에 산 가격에 그대로 팔면 손해입니다. 수수료·세금까지 내고 딱 본전이 되는 가격은 <b>매수가 × (1 + 수수료율) ÷ (1 − 수수료율 − 매도 세율)</b>입니다. 국내 주식(수수료 0.015%, 세금 0.20%)이면 매수가보다 약 <b>0.23%</b> 높아야 본전이고, 10,000원에 샀다면 10,024원(호가 단위로는 10,030원) 이상에 팔아야 남습니다. 해외 주식을 수수료 0.25%로 거래하면 약 0.5%가 올라야 본전입니다.</p>
+<p>같은 식에 (1 + 목표 수익률)을 곱하면 목표 매도가가 나옵니다. 70,000원에 산 주식으로 수수료·세금 빼고 10%를 남기려면 77,000원이 아니라 <b>약 77,178원</b>에 팔아야 합니다. 손절 기준 5%면 순손실이 정확히 5%가 되는 가격은 약 66,653원입니다. 실제 주문은 호가 단위(예: 5만~20만원 구간 100원)에 맞춰야 하므로 계산값보다 조금 높은 호가를 고르세요.</p>
+
+<h2>연 환산 수익률</h2>
+<p>보유 기간을 넣으면 같은 수익을 1년 동안 이어 냈을 때의 수익률(복리)을 보여 줍니다. <b>(1 + 수익률)^(365 ÷ 보유일수) − 1</b>로 계산합니다. 90일 만에 9.75%를 벌었다면 연 환산 약 45.8%이고, 2년에 걸쳐 21%를 벌었다면 연 10%입니다. 예금 금리(연 이율)와 비교할 때 쓰면 좋습니다. 기간이 짧을수록 연 환산 값이 크게 부풀려지니 참고로만 보세요. 이자처럼 굴리는 경우는 <a href="/compound-calc/">복리 계산기</a>, 예·적금 세후 이자는 <a href="/savings-calc/">예금·적금 이자 계산기</a>에서 비교할 수 있습니다.</p>
+
+<h2>2026년 주식 매도 세금</h2>
+<table>
+<tr><th>시장</th><th>증권거래세</th><th>농어촌특별세</th><th>합계</th></tr>
+<tr><td>코스피(유가증권시장)</td><td>0.05%</td><td>0.15%</td><td>0.20%</td></tr>
+<tr><td>코스닥</td><td>0.20%</td><td>—</td><td>0.20%</td></tr>
+<tr><td>코넥스</td><td>0.10%</td><td>—</td><td>0.10%</td></tr>
+<tr><td>해외주식</td><td colspan="2">국내 거래세 없음(미국은 매도 시 SEC fee 소액)</td><td>0%</td></tr>
+</table>
+<p>2025년에는 코스피·코스닥 모두 0.15%였지만, 2026년 1월 1일부터 증권거래세법 시행령 개정으로 0.20%가 됐습니다. 세율은 세법 개정에 따라 바뀔 수 있어 매년 1월에 다시 확인해 반영합니다.</p>
+
+<h2>해외주식 양도소득세</h2>
+<p>해외주식은 1년(1월 1일~12월 31일) 동안 판 주식의 이익과 손실을 모두 합친 순이익에서 <b>기본공제 250만원</b>을 빼고, 나머지에 <b>22%</b>(양도소득세 20% + 지방소득세 2%)를 냅니다. 다음 해 5월에 직접 신고·납부합니다. 예를 들어 1년 순이익이 1,000만원이면 (1,000만 − 250만) × 22% = <b>165만원</b>, 250만원 이하이면 0원입니다. 이익은 환율을 반영한 원화 기준이라, 주가가 그대로여도 원화 값이 오르면 이익이 생길 수 있습니다.</p>
+<p>2026년에는 해외주식을 팔고 그 돈을 국내 주식에 1년 이상 투자하면 양도세를 줄여 주는 국내시장 복귀계좌(RIA) 제도가 있습니다. 감면율이 판 시기와 다른 계좌의 해외주식 순매수에 따라 달라져 이 계산기에는 넣지 않았습니다. 해당되면 증권사 안내로 확인하세요.</p>
+
+<h2>자주 묻는 질문</h2>
+<h3>국내 주식은 양도소득세를 안 내나요?</h3>
+<p>소액주주가 장내에서 판 국내 상장주식은 양도소득세가 없고 증권거래세만 냅니다. 한 종목을 50억원 이상 가진 대주주 등은 별도로 양도소득세를 냅니다. 금융투자소득세는 2024년 말 폐지돼 시행되지 않습니다.</p>
+<h3>증권사 앱 손익과 몇 원 다릅니다</h3>
+<p>증권사는 수수료를 10원 미만에서, 세금을 원 미만에서 버리는 등 끝자리 처리 방식이 조금씩 다르고, 수수료 이벤트(평생 무료 등)나 유관기관 제비용(약 0.004%)을 별도로 붙이기도 합니다. 정확한 값은 체결 내역을 기준으로 하세요.</p>
+<h3>배당금도 수익률에 들어가나요?</h3>
+<p>이 계산기는 사고판 가격 차이만 계산합니다. 받은 배당금(국내는 15.4% 원천징수 뒤 금액)은 순손익에 따로 더해서 보세요.</p>
+<h3>여러 번 나눠 샀는데요</h3>
+<p>매수가 칸에 평균 단가를 넣으면 됩니다. 평단가와 물타기 효과는 <a href="/stock-avg/">물타기·평단가 계산기</a>로 계산할 수 있습니다. 손실이 났다면 본전까지 필요한 상승률은 손실보다 큽니다(−20%면 +25%, −50%면 +100%).</p>
+
+<div class="src"><b>기준·출처 (확인일 2026-12-07)</b><br>
+· 증권거래세 탄력세율(코스피 0.05%·코스닥 0.20%·코넥스 0.10%, 2026-01-01 시행): <a href="https://www.law.go.kr/법령/증권거래세법시행령">증권거래세법 시행령 제5조</a><br>
+· 코스피 농어촌특별세 0.15%: <a href="https://www.law.go.kr/법령/농어촌특별세법">농어촌특별세법 제5조</a>, <a href="https://www.segye.com/newsView/20260105516769">세계일보 2026-01-05</a><br>
+· 해외주식 양도세 기본공제 250만원·세율 20%: <a href="https://www.law.go.kr/법령/소득세법">소득세법 제103조·제104조</a>, 지방소득세 10%(지방세법 제103조의3)<br>
+· 국내시장 복귀계좌(RIA): <a href="https://www.hankyung.com/article/2026010167521">한국경제 2026-01-01</a><br>
+· 수수료율 0.015%(국내)·0.25%(해외)는 예시값입니다. 본인 증권사 수수료로 바꿔 넣으세요.</div>
+</article>
+
+<!-- tool-nav -->
+<nav aria-label="무료 계산기 전체" style="margin:28px 0 0;padding:14px 16px;border-top:1px solid #d0d7de;font-size:.92rem;line-height:1.9"><b>무료 계산기 전체</b><br><a href="/alba-calc/">주휴수당·알바 월급 계산기</a> · <a href="/salary-calc/">연봉 실수령액 계산기</a> · <a href="/severance-calc/">퇴직금 계산기</a> · <a href="/leave-calc/">연차 계산기</a> · <a href="/savings-calc/">예금·적금 이자 계산기</a> · <a href="/pyeong-calc/">평수 계산기</a> · <a href="/percent-calc/">퍼센트 계산기</a> · <a href="/ratio-calc/">비율 계산기</a> · <a href="/char-count/">글자수 세기</a> · <a href="/age-calc/">만 나이 계산기</a> · <a href="/brokerage-fee/">중개수수료(복비) 계산기</a> · <a href="/acquisition-tax/">취득세 계산기</a> · <a href="/gift-tax/">증여세 계산기</a> · <a href="/elec-calc/">전기요금 계산기</a> · <a href="/date-calc/">날짜·D-day·영업일 계산기</a> · <a href="/lunar-calc/">음력 양력 변환기</a> · <a href="/loan-calc/">대출 이자 계산기</a> · <a href="/prepay-calc/">중도상환수수료 계산기</a> · <a href="/installment-calc/">할부 계산기</a> · <a href="/stock-avg/">물타기·평단가 계산기</a> · <a href="/vat-calc/">부가세 계산기</a> · <a href="/discharge-calc/">전역일 계산기</a> · <a href="/bmi-calc/">BMI·비만도 계산기</a> · <a href="/bmr-calc/">기초대사량 계산기</a> · <a href="/ovulation-calc/">배란일·임신 주수 계산기</a> · <a href="/car-tax/">자동차세 계산기</a> · <a href="/yearend-calc/">연말정산 계산기</a> · <a href="/insurance-calc/">4대보험 계산기</a> · <a href="/gpa-calc/">학점 계산기</a> · <a href="/ladder-game/">사다리타기</a> · <a href="/spin-wheel/">돌림판 돌리기</a> · <a href="/draw-lots/">제비뽑기·당첨자 추첨</a> · <a href="/unit-convert/">단위 변환기</a> · <a href="/timer/">타이머·스톱워치</a> · <a href="/qr-code/">QR코드 만들기</a> · <a href="/compound-calc/">복리 계산기</a> · <a href="/">계산기 모음 홈</a></nav>
+<!-- /tool-nav -->
+<footer>
+  이 계산기는 참고용이며 투자 권유가 아닙니다. 실제 손익과 세금은 증권사 체결 내역과 세법을 기준으로 하세요. 입력한 값은 브라우저 안에서만 계산하고 어디에도 저장·전송하지 않습니다.
+</footer>
+</main>
+<img src="https://hits.sh/kyoobaeklee.github.io/stock-return.svg" alt="" width="1" height="1" style="position:absolute;left:-9999px">
+<script src="ret.js"></script>
+<script>
+var $ = function (id) { return document.getElementById(id); };
+var n = function (v) { return Math.round(v).toLocaleString('ko-KR'); };
+var w = function (v) { return (v > 0 ? '+' : v < 0 ? '−' : '') + n(Math.abs(v)) + '원'; };
+var p = function (v) { return (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v * 100).toFixed(2) + '%'; };
+function row(r) { return '<tr' + (r[2] ? ' class="big"' : '') + '><td>' + r[0] + '</td><td>' + r[1] + '</td></tr>'; }
+$('mkt').addEventListener('change', function () { $('fee').value = this.value === 'overseas' ? '0.25' : '0.015'; });
+function render() {
+  var B = +$('buy').value, S = +$('sell').value, Q = +$('qty').value, F = +$('fee').value / 100, T = SELL_TAX[$('mkt').value];
+  var D = +$('days').value, G = +$('goal').value / 100, L = +$('stop').value / 100;
+  if (!(B > 0) || !(S >= 0) || !(Q > 0) || !(F >= 0 && F < 0.02)) { $('out').innerHTML = row(['매수가, 매도가, 수량, 0~2% 수수료율을 넣어 주세요', '']); }
+  else {
+    var x = trade(B, S, Q, F, T), out = [['순손익 (수수료·세금 뺀 금액)', w(x.net), 1], ['순수익률', p(x.netRate), 1], ['단순 수익률 (가격만)', p(x.grossRate)],
+      ['매수 금액 + 수수료', n(x.buyAmt) + ' + ' + n(x.buyFee) + '원'], ['매도 금액', n(x.sellAmt) + '원'], ['매도 수수료 + 세금', n(x.sellFee) + ' + ' + n(x.tax) + '원']];
+    if (D > 0) out.push(['연 환산 수익률 (' + D + '일 보유)', isNaN(annualize(x.netRate, D)) ? '—' : p(annualize(x.netRate, D))]);
+    out.push(['본전 매도가', n(Math.ceil(targetPrice(B, F, T, 0))) + '원 (+' + ((targetPrice(B, F, T, 0) / B - 1) * 100).toFixed(2) + '%)']);
+    if (G > -1) out.push(['목표 ' + p(G) + ' 매도가', n(Math.ceil(targetPrice(B, F, T, G))) + '원']);
+    if (L > 0 && L < 1) out.push(['손절 −' + (L * 100) + '% 매도가', n(Math.ceil(targetPrice(B, F, T, -L))) + '원']);
+    if (x.netRate < 0) out.push(['본전까지 필요한 상승률', '+' + (recover(-x.netRate) * 100).toFixed(2) + '%']);
+    $('out').innerHTML = out.map(row).join('');
+  }
+  var o = overseasTax(+$('og').value || 0);
+  $('oout').innerHTML = [['양도소득세 합계 (22%)', n(o.total) + '원', 1], ['과세표준 (순이익 − 250만원)', n(o.base) + '원'], ['양도소득세 20% + 지방소득세 2%', n(o.national) + ' + ' + n(o.local) + '원']].map(row).join('');
+}
+document.querySelector('main').addEventListener('input', render);
+document.querySelector('main').addEventListener('change', render);
+render();
+</script>
+<p style="text-align:center;font-size:.85rem;color:#666;margin:32px 0 16px"><a href="/about.html">사이트 소개·문의</a> · <a href="/privacy.html">개인정보처리방침</a></p>
+</body>
+</html>
